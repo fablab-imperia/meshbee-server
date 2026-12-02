@@ -156,6 +156,12 @@ def test_without_a_port_the_usual_one_for_the_security_mode_is_used(
     assert settings.smtp_config.port == port
 
 
+def test_recipients_are_checked_unless_turned_off(build_settings):
+    assert build_settings(**SMTP_ENV).smtp_config.check_recipients is True
+    smtp = build_settings(**SMTP_ENV, MAIL_CHECK_RECIPIENTS="false").smtp_config
+    assert smtp.check_recipients is False
+
+
 def test_starttls_is_the_default_security(build_settings):
     assert build_settings(**SMTP_ENV).smtp_config.security == "starttls"
 

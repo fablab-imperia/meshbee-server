@@ -31,7 +31,8 @@ scripts/ ───────┘
 | `migrations/` | Alembic: `env.py`, `upgrade()`, and the revisions. See [`database/`](../database/README.md#changing-the-schema). |
 | `security.py` | Password hashing and verification, token hashing, and `new_token()` for emailed links. Framework-free. |
 | `errors.py` | `NotFound`, `Conflict`, `InvalidData`, `Unavailable` — the vocabulary services raise. |
-| `mail.py` | Outgoing email over any SMTP server (`SmtpConfig`, `Mailer`). Standard library only; every failure becomes `Unavailable`. The API builds the config from its own settings. |
+| `mail.py` | Outgoing email over any SMTP server (`SmtpConfig`, `Mailer`). Standard library only; every failure becomes `Unavailable`. The API builds the config from its own settings. Skips recipients on reserved domains or unknown TLDs (`is_deliverable_domain`). |
+| `data/` | `tlds-alpha-by-domain.txt`, IANA's list of top-level domains, read by `mail.py`. A verbatim copy, dated in its first line; refresh it with `curl -o meshbee_core/data/tlds-alpha-by-domain.txt https://data.iana.org/TLD/tlds-alpha-by-domain.txt`. |
 | `emails.py` | The text of each email the server sends, as subject and body. Plain Italian strings. |
 | `reporting/` | Provider-neutral error reporting: `setup_reporting()`, `report_exception()`, a logging bridge, and the backends (`rollbar.py`), found by entry point. Infrastructure, like `mail.py`. The entry points call it; services and repositories never do. See [Error reporting](../README.md#error-reporting). |
 | `storage.py` | Where uploaded files live: the `Storage` protocol, `LocalStorage` (a directory), and the hooks that tie a file to the transaction recording it. See [Stored files](#stored-files). |

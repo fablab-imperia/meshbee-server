@@ -215,6 +215,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_TIMEOUT: ${SMTP_TIMEOUT:-10}
       MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_CHECK_RECIPIENTS: ${MAIL_CHECK_RECIPIENTS:-true}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       # Password reset by email (#54): link lifetime and the hourly caps.
       PASSWORD_RESET_EXPIRE_MINUTES: ${PASSWORD_RESET_EXPIRE_MINUTES:-30}

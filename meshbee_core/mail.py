@@ -17,6 +17,8 @@ import ssl
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
+from functools import cache
+from importlib.resources import files
 from typing import Literal
 
 from meshbee_core.errors import Unavailable
@@ -50,6 +52,64 @@ def is_single_address(value: str) -> bool:
     return bool(at and local and "." in domain and "@" not in domain)
 
 
+# Names that never receive mail on the internet: reserved for documentation and
+# testing (RFC 2606, 6761), multicast DNS (6762), Tor (7686), home networks
+# (RFC 8375, ICANN's .internal) and the common, unofficial .lan. A domain matches
+# when it is one of these or a subdomain of one.
+RESERVED_DOMAINS = frozenset(
+    {
+        "local",
+        "localhost",
+        "test",
+        "example",
+        "invalid",
+        "internal",
+        "lan",
+        "onion",
+        "home.arpa",
+        "example.com",
+        "example.net",
+        "example.org",
+    }
+)
+
+# IANA's list of top-level domains, copied as is: refresh it with
+# curl -o meshbee_core/data/tlds-alpha-by-domain.txt https://data.iana.org/TLD/tlds-alpha-by-domain.txt
+TLD_FILE = "tlds-alpha-by-domain.txt"
+
+
+@cache
+def known_tlds() -> frozenset[str]:
+    """Every top-level domain in IANA's root zone, lowercased (IDNs in punycode)."""
+    text = (files("meshbee_core") / "data" / TLD_FILE).read_text(encoding="ascii")
+    return frozenset(
+        line.strip().lower()
+        for line in text.splitlines()
+        if line.strip() and not line.startswith("#")
+    )
+
+
+def is_deliverable_domain(address: str) -> bool:
+    """
+    Whether the domain of `address` could receive mail at all, judged offline.
+
+    Refuses reserved names (`beehive.local`, `example.com`) and top-level domains
+    that do not exist (`torre.paponi`). It does not look anything up, so a typo
+    under a real TLD (`gmial.com`) still passes.
+    """
+    domain = address.rpartition("@")[2].lower().removesuffix(".")
+    labels = domain.split(".")
+    if len(labels) < 2 or not all(labels):
+        return False
+    if any(".".join(labels[i:]) in RESERVED_DOMAINS for i in range(len(labels))):
+        return False
+    try:
+        tld = labels[-1].encode("idna").decode("ascii")
+    except UnicodeError:
+        return False
+    return tld in known_tlds()
+
+
 def default_port(security: SmtpSecurity) -> int:
     """The conventional port for `security`: 465 (SMTPS), 587 (submission) or 25."""
     return DEFAULT_PORTS[security]
@@ -65,6 +125,9 @@ class SmtpConfig:
     - `none`: no encryption at all — only for a relay on the same host or network.
 
     Without a `username` the mailer does not log in, for relays that need none.
+
+    `check_recipients` skips addresses whose domain cannot receive mail (see
+    `is_deliverable_domain`); off only for a catch-all such as Mailpit in development.
     """
 
     host: str
@@ -74,6 +137,7 @@ class SmtpConfig:
     username: str | None = None
     password: str | None = field(default=None, repr=False)
     timeout: float = 10.0
+    check_recipients: bool = True
 
 
 class Mailer:
@@ -103,10 +167,16 @@ class Mailer:
         Send one message to one address, or raise `Unavailable`.
 
         `to` must be a single plain address. A list such as "a@x.org, b@y.org"
-        would reach every address on it, past any cap that counts messages.
+        would reach every address on it, past any cap that counts messages. Unless
+        `check_recipients` is off, its domain must also be one that can receive
+        mail: a reserved name or an unknown TLD would only bounce.
         """
         if not is_single_address(to):
             logger.warning("Email not sent: the recipient is not a single address")
+            raise Unavailable("Servizio email non disponibile")
+        if self.config.check_recipients and not is_deliverable_domain(to):
+            domain = to.rpartition("@")[2]
+            logger.warning(f"Email not sent: {domain} cannot receive mail")
             raise Unavailable("Servizio email non disponibile")
         message = self.build_message(to, subject, text, html)
         where = f"{self.config.host}:{self.config.port}"

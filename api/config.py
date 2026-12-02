@@ -55,6 +55,9 @@ class Settings(CoreSettings):
     SMTP_TIMEOUT: float = Field(default=10.0, gt=0)
     # e.g. "Meshbee <noreply@example.org>", on a domain the provider has verified.
     MAIL_FROM: str | None = None
+    # Skip recipients whose domain cannot receive mail (.local, example.com, an
+    # unknown TLD). Off only for a catch-all such as Mailpit in development.
+    MAIL_CHECK_RECIPIENTS: bool = True
     # Where the app is reached, to build links in emails: https://meshbee.example.org
     PUBLIC_BASE_URL: str | None = None
 
@@ -117,6 +120,7 @@ class Settings(CoreSettings):
                 self.SMTP_PASSWORD.get_secret_value() if self.SMTP_PASSWORD else None
             ),
             timeout=self.SMTP_TIMEOUT,
+            check_recipients=self.MAIL_CHECK_RECIPIENTS,
         )
 
 

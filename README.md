@@ -260,6 +260,7 @@ Only the `api` service reads these variables; the MQTT handler sends nothing.
 | `SMTP_TIMEOUT` | `10` | Seconds, per connection. |
 | `MAIL_FROM` | unset | Required with `SMTP_HOST`, e.g. `Meshbee <noreply@example.org>`. Use an address on a domain the provider has verified. |
 | `PUBLIC_BASE_URL` | unset | Where the app is reached, e.g. `https://meshbee.example.org`. Used for links in emails. |
+| `MAIL_CHECK_RECIPIENTS` | `true` | Skip recipients whose domain cannot receive mail. `false` only with Mailpit. |
 
 With email on and `PUBLIC_BASE_URL` set, users can **reset a forgotten password** on
 their own at `/reset-password`, and sharing an apiary emails a notice, or an
@@ -270,6 +271,17 @@ A half-done configuration (a host without `MAIL_FROM`, a user without a password
 the API at startup instead of failing on the first email. Routes send mail after the
 response, so a slow server never holds a request. A failed send is logged with the
 server's reply, but never the password or the message body.
+
+**Addresses that cannot receive mail are skipped.** Before connecting, the mailer
+checks the recipient's domain offline: reserved names (`.local`, `.test`, `.example`,
+`.invalid`, `.localhost`, `.internal`, `.lan`, `.onion`, `home.arpa`,
+`example.com/.net/.org`) and top-level domains missing from
+[IANA's list](https://data.iana.org/TLD/tlds-alpha-by-domain.txt) (such as `.paponi`)
+are not sent to, and the log says so. This saves the provider's quota and the sender's
+reputation from certain bounces. It makes no DNS lookup, so a typo under a real TLD
+(`gmial.com`) still goes out. Whatever caused the email (a reset request, an
+invitation) is still recorded and still counts against its caps. Set
+`MAIL_CHECK_RECIPIENTS=false` with Mailpit, so the seed users' `.local` addresses get mail.
 
 **Check a configuration** by sending one message:
 
@@ -288,6 +300,7 @@ SMTP_HOST=mailpit
 SMTP_PORT=1025
 SMTP_SECURITY=none
 MAIL_FROM=Meshbee <noreply@meshbee.local>
+MAIL_CHECK_RECIPIENTS=false
 ```
 
 **Example: Resend.** This is one option among several, picked here because it is an easy

@@ -50,6 +50,7 @@ packages = [
 ]
 
 [tool.setuptools.package-data]
+"meshbee_core" = ["data/*.txt"]
 "meshbee_core.migrations" = ["script.py.mako"]
 
 # Read by pytest-cov. Measures the deployed code only: the suite itself and the
