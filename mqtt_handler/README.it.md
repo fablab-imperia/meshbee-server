@@ -14,6 +14,21 @@ nodi ESP32 ──MQTT──▶ Mosquitto ──▶ mqtt-handler ──▶ Postgr
 Come l'API è **sottile**: `payload.py` decodifica, `handler.py` apre una sessione e chiama
 un service. La scrittura vera è `meshbee_core.services.ingest`, ed è per questo che una
 lettura arrivata via MQTT e una inviata a `/api/admin/letture` producono la stessa riga.
+È anche l'unico punto che imposta `nodi.ultimo_messaggio`, l'ora di ricezione
+dell'ultimo messaggio di un nodo, e crea i nodi e le arnie che non ha mai visto.
+
+È **l'unica parte del server che parla MQTT**. Si collega come `MQTT_USER` (vedi gli
+[account](../mosquitto/README.it.md#account) del broker). L'API legge solo il database.
+Quindi se l'handler è giù o non riesce a collegarsi, l'API e l'app continuano a
+funzionare ma non mostrano letture nuove. E le letture pubblicate nel frattempo vanno
+perse: l'handler si sottoscrive con QoS 0 e una clean session, quindi il broker non
+conserva niente per lui.
+
+- **Niente hot reload**: dopo una modifica al codice, `docker-compose restart mqtt-handler`.
+- **Una modifica a `.env`** (es. `MQTT_PASSWORD`) richiede
+  `docker-compose up -d mqtt-handler`; `restart` non la rilegge.
+- **È collegato?** `docker-compose logs --tail=20 mqtt-handler` mostra
+  `Connesso al broker MQTT …` e `Sottoscritto al topic: beehive/+/data`.
 
 ## Contenuto
 
