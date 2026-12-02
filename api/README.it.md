@@ -14,7 +14,7 @@ solo* service e traduce il risultato in uno status code. Qui non c'è SQL.
 
 | Percorso | Cos'è |
 |---|---|
-| `main.py` | L'applicazione: lifespan, CORS, traduzione degli errori e tutte le 65 rotte, e le pagine `/reset-password` e `/invite`. |
+| `main.py` | L'applicazione: lifespan, CORS, traduzione degli errori e tutte le 64 rotte, e le pagine `/` (nome, versione, stato del database), `/reset-password` e `/invite`. |
 | `auth.py` | Emissione e verifica dei JWT, e le dipendenze FastAPI che proteggono le rotte. |
 | `mail.py` | `get_mailer` e `send_later`: le email fuori dal percorso della richiesta — vedi [Configurazione](#configurazione). |
 | `ratelimit.py` | Limiti alle richieste, in memoria: per indirizzo client sulla rotta di password dimenticata ([Reimpostare la password](#reimpostare-la-password)), per utente sulla condivisione. |
@@ -138,7 +138,6 @@ quello che invece deve restare identico è fissato da
 
 | Metodo | Percorso | Auth | Scopo |
 |---|---|---|---|
-| GET | `/` | nessuna | Nome, versione e URL della documentazione. |
 | GET | `/health` | nessuna | Verifica il database. |
 
 `/health` **risponde sempre 200** — il verdetto sta nel corpo (`"status": "healthy"` /

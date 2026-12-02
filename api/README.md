@@ -15,7 +15,7 @@ here.
 
 | Path | What it is |
 |---|---|
-| `main.py` | The application: lifespan, CORS, error translation and all 65 routes, and the `/reset-password` and `/invite` pages. |
+| `main.py` | The application: lifespan, CORS, error translation and all 64 routes, and the `/` (name, version, database status), `/reset-password` and `/invite` pages. |
 | `auth.py` | JWT minting/decoding and the FastAPI dependencies that guard the routes. |
 | `mail.py` | `get_mailer` and `send_later`: email off the request path — see [Configuration](#configuration). |
 | `ratelimit.py` | In-memory request limits: per client address on the forgot-password route ([Password reset](#password-reset)), per user on sharing. |
@@ -137,7 +137,6 @@ that must stay identical is pinned by `tests/integration/test_ingest_parity.py`.
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/` | none | Name, version and the docs URLs. |
 | GET | `/health` | none | Pings the database. |
 
 `/health` **always answers 200** — the body carries the verdict

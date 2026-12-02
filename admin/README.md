@@ -65,6 +65,10 @@ links to it. See [`api/`](../api/README.md#password-reset).
 sharing panel marks pending invitations and can send one again ("Reinvia"). See
 [`api/`](../api/README.md#invitations).
 
+**`home.html`** is the page at `/` (#77): the server's name, version and description,
+and whether its database answers. The API fills it in (`string.Template`, values
+HTML-escaped) and serves it `no-store`, so it has no script. It is not in `openapi.json`.
+
 ## Features
 
 - **A hive picked on the readings or activities tab** switches the list to the

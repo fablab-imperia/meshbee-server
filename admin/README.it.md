@@ -67,6 +67,10 @@ collega. Vedi [`api/`](../api/README.it.md#reimpostare-la-password).
 pannello di condivisione segna gli inviti in attesa e può inviarne uno di nuovo
 ("Reinvia"). Vedi [`api/`](../api/README.it.md#inviti).
 
+**`home.html`** è la pagina su `/` (#77): nome, versione e descrizione del server, e se
+il suo database risponde. La compila l'API (`string.Template`, valori con escape HTML)
+e la serve `no-store`, quindi non ha script. Non è in `openapi.json`.
+
 ## Funzionalità
 
 - **Un'arnia scelta nelle schede letture o attività** fa passare l'elenco alla rotta

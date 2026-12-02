@@ -9,10 +9,12 @@ Handlers are plain `def`, not `async def`: the database calls are synchronous,
 so FastAPI must run them in its threadpool rather than on the event loop.
 """
 
+import html
 import logging
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
+from string import Template
 from typing import Annotated
 
 from fastapi import (
@@ -28,7 +30,7 @@ from fastapi import (
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from api.auth import (
@@ -1765,40 +1767,31 @@ def delete_letture(
 # ============================================
 
 
-@app.get("/", tags=["Info"])
-def root():
-    """Endpoint root con informazioni API"""
-    return {
-        "name": settings.API_TITLE,
-        "version": settings.API_VERSION,
-        "description": settings.API_DESCRIPTION,
-        "docs_url": "/docs",
-        "redoc_url": "/redoc",
-    }
+def database_is_up() -> bool:
+    """
+    Ping the database: True if it answers.
+
+    The reason for a failure goes to the log only. /health and / are public,
+    and a connection error names the database host, port and user.
+    """
+    try:
+        with get_session() as session:
+            ping(session)
+        return True
+    except Exception as e:
+        logger.error(f"Health check failed: {e}")
+        return False
 
 
 @app.get("/health", tags=["Info"])
 def health_check():
     """Health check endpoint"""
-    try:
-        # Verifica connessione database
-        with get_session() as session:
-            ping(session)
-
-        return {
-            "status": "healthy",
-            "database": "connected",
-            "timestamp": datetime.now().isoformat(),
-        }
-    except Exception as e:
-        # The reason goes to the log only. This endpoint is public, and a
-        # connection error names the database host, port and user.
-        logger.error(f"Health check failed: {e}")
-        return {
-            "status": "unhealthy",
-            "database": "disconnected",
-            "timestamp": datetime.now().isoformat(),
-        }
+    up = database_is_up()
+    return {
+        "status": "healthy" if up else "unhealthy",
+        "database": "connected" if up else "disconnected",
+        "timestamp": datetime.now().isoformat(),
+    }
 
 
 # ============================================
@@ -1811,6 +1804,25 @@ def health_check():
 ADMIN_DIR = Path(__file__).resolve().parent.parent / "admin"
 
 app.mount("/admin", StaticFiles(directory=ADMIN_DIR, html=True), name="admin")
+
+# The root page (#77): what this server is, and whether its database answers.
+# Filled in here rather than by script, so it needs no JS and no extra route.
+ROOT_PAGE = Template((ADMIN_DIR / "home.html").read_text(encoding="utf-8"))
+
+
+@app.get("/", include_in_schema=False, response_class=HTMLResponse)
+def root():
+    """A human-readable landing page: name, version, description, database status."""
+    up = database_is_up()
+    page = ROOT_PAGE.substitute(
+        title=html.escape(settings.API_TITLE),
+        description=html.escape(settings.API_DESCRIPTION),
+        version=html.escape(settings.API_VERSION),
+        health="connesso" if up else "non raggiungibile",
+        health_class="notice" if up else "error",
+    )
+    # The status is live: never serve it from a cache.
+    return HTMLResponse(page, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/invite", include_in_schema=False)
