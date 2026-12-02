@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.3.0](https://github.com/fablab-imperia/meshbee-server/compare/2.2.0...2.3.0) (2026-12-02)
+
+
+### Features
+
+* **api:** serve an HTML page at the root instead of JSON ([#77](https://github.com/fablab-imperia/meshbee-server/issues/77)) ([#101](https://github.com/fablab-imperia/meshbee-server/issues/101)) ([eeb3168](https://github.com/fablab-imperia/meshbee-server/commit/eeb3168fd5c0df10e029c0fde3e22a0d2ec624aa))
+* **mail:** skip emails to reserved domains and unknown TLDs ([#100](https://github.com/fablab-imperia/meshbee-server/issues/100)) ([8557164](https://github.com/fablab-imperia/meshbee-server/commit/8557164511ef2221f965a044ecba726492ba6693))
+
+
+### Documentation
+
+* **mqtt:** document the broker accounts and how to change their passwords ([#98](https://github.com/fablab-imperia/meshbee-server/issues/98)) ([82420ac](https://github.com/fablab-imperia/meshbee-server/commit/82420acfe3b9370451cf2fc7a08024f54b8933fe))
+
 ## [2.2.0](https://github.com/fablab-imperia/meshbee-server/compare/2.1.1...2.2.0) (2026-11-24)
 
 
