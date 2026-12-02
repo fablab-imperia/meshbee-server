@@ -262,6 +262,7 @@ non invia nulla.
 | `SMTP_TIMEOUT` | `10` | Secondi, per connessione. |
 | `MAIL_FROM` | non impostata | Obbligatoria con `SMTP_HOST`, es. `Meshbee <noreply@example.org>`. Usa un indirizzo su un dominio verificato dal provider. |
 | `PUBLIC_BASE_URL` | non impostata | Dove si raggiunge l'app, es. `https://meshbee.example.org`. Serve per i link nelle email. |
+| `MAIL_CHECK_RECIPIENTS` | `true` | Salta i destinatari il cui dominio non può ricevere posta. `false` solo con Mailpit. |
 
 Con l'email attiva e `PUBLIC_BASE_URL` impostata, gli utenti possono **reimpostare da
 soli una password dimenticata** su `/reset-password`, e condividere un apiario invia un
@@ -273,6 +274,18 @@ Una configurazione a metà (un host senza `MAIL_FROM`, un utente senza password)
 l'API all'avvio invece di fallire alla prima email. Le route inviano la posta dopo la
 risposta, così un server lento non blocca mai una richiesta. Un invio fallito finisce
 nel log con la risposta del server, ma mai con la password o il corpo del messaggio.
+
+**Gli indirizzi che non possono ricevere posta vengono saltati.** Prima di connettersi,
+il mailer controlla offline il dominio del destinatario: i nomi riservati (`.local`,
+`.test`, `.example`, `.invalid`, `.localhost`, `.internal`, `.lan`, `.onion`,
+`home.arpa`, `example.com/.net/.org`) e i domini di primo livello assenti dalla
+[lista IANA](https://data.iana.org/TLD/tlds-alpha-by-domain.txt) (come `.paponi`) non
+ricevono nulla, e il log lo dice. Così la quota del provider e la reputazione del
+mittente non si consumano in rimbalzi certi. Non fa interrogazioni DNS, quindi un
+errore di battitura sotto un TLD reale (`gmial.com`) parte comunque. Ciò che ha causato
+l'email (una richiesta di reset, un invito) resta comunque registrato e conta nei suoi
+limiti. Con Mailpit imposta `MAIL_CHECK_RECIPIENTS=false`, così gli indirizzi `.local`
+degli utenti del seed ricevono la posta.
 
 **Verifica una configurazione** inviando un messaggio:
 
@@ -291,6 +304,7 @@ SMTP_HOST=mailpit
 SMTP_PORT=1025
 SMTP_SECURITY=none
 MAIL_FROM=Meshbee <noreply@meshbee.local>
+MAIL_CHECK_RECIPIENTS=false
 ```
 
 **Esempio: Resend.** È una delle opzioni possibili, scelta qui perché è un inizio facile

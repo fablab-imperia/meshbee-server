@@ -12,7 +12,7 @@ import pytest
 
 from meshbee_core import mail
 from meshbee_core.errors import Unavailable
-from meshbee_core.mail import Mailer, SmtpConfig, default_port
+from meshbee_core.mail import Mailer, SmtpConfig, default_port, is_deliverable_domain
 
 PASSWORD = "s3cr3t-smtp"
 RESET_LINK = "https://meshbee.example.org/reset-password#token=abc"
@@ -97,7 +97,7 @@ def only_connection() -> FakeSMTP:
 
 
 def test_ssl_connects_with_implicit_tls():
-    Mailer(make_config(security="ssl", port=465)).send("a@example.org", "S", "T")
+    Mailer(make_config(security="ssl", port=465)).send("a@apiario.it", "S", "T")
 
     smtp = only_connection()
     assert smtp.kind == "FakeSMTP_SSL"
@@ -107,7 +107,7 @@ def test_ssl_connects_with_implicit_tls():
 
 
 def test_starttls_upgrades_before_logging_in():
-    Mailer(make_config()).send("a@example.org", "S", "T")
+    Mailer(make_config()).send("a@apiario.it", "S", "T")
 
     smtp = only_connection()
     assert smtp.kind == "FakeSMTP"
@@ -117,7 +117,7 @@ def test_starttls_upgrades_before_logging_in():
 
 def test_none_sends_in_the_clear():
     """For a relay on the same network, e.g. Mailpit in development."""
-    Mailer(make_config(security="none", port=1025)).send("a@example.org", "S", "T")
+    Mailer(make_config(security="none", port=1025)).send("a@apiario.it", "S", "T")
 
     smtp = only_connection()
     assert smtp.kind == "FakeSMTP"
@@ -126,13 +126,13 @@ def test_none_sends_in_the_clear():
 
 def test_without_a_username_there_is_no_login():
     """A relay that needs no credentials must not be sent an empty login."""
-    Mailer(make_config(username=None, password=None)).send("a@example.org", "S", "T")
+    Mailer(make_config(username=None, password=None)).send("a@apiario.it", "S", "T")
 
     assert only_connection().calls == ["starttls", "send_message"]
 
 
 def test_the_connection_is_closed_after_sending():
-    Mailer(make_config()).send("a@example.org", "S", "T")
+    Mailer(make_config()).send("a@apiario.it", "S", "T")
 
     assert only_connection().closed
 
@@ -150,11 +150,11 @@ def test_default_port_follows_the_security_mode(security, port):
 
 
 def test_the_message_carries_the_headers_and_the_text():
-    Mailer(make_config()).send("bee@example.org", "Hello", "Plain body\n")
+    Mailer(make_config()).send("bee@apiario.it", "Hello", "Plain body\n")
 
     message = only_connection().sent[0]
     assert message["From"] == "Meshbee <noreply@example.org>"
-    assert message["To"] == "bee@example.org"
+    assert message["To"] == "bee@apiario.it"
     assert message["Subject"] == "Hello"
     assert message["Date"]
     assert message["Message-ID"].endswith("@example.org>")
@@ -163,7 +163,7 @@ def test_the_message_carries_the_headers_and_the_text():
 
 
 def test_html_is_added_as_an_alternative_to_the_text():
-    Mailer(make_config()).send("a@example.org", "S", "Plain\n", "<p>Rich</p>")
+    Mailer(make_config()).send("a@apiario.it", "S", "Plain\n", "<p>Rich</p>")
 
     message = only_connection().sent[0]
     assert message.get_content_type() == "multipart/alternative"
@@ -173,7 +173,7 @@ def test_html_is_added_as_an_alternative_to_the_text():
 
 def test_non_ascii_text_and_subject_are_encoded():
     """Italian text must survive the trip: accents in the subject and the body."""
-    Mailer(make_config()).send("a@example.org", "Attività", "Città è più\n")
+    Mailer(make_config()).send("a@apiario.it", "Attività", "Città è più\n")
 
     message = only_connection().sent[0]
     assert message["Subject"] == "Attività"
@@ -199,7 +199,7 @@ def test_every_failure_becomes_unavailable(fake_smtplib, step, error):
     fake_smtplib.fail_on = {step: error}
 
     with pytest.raises(Unavailable) as exc_info:
-        Mailer(make_config()).send("a@example.org", "S", "T")
+        Mailer(make_config()).send("a@apiario.it", "S", "T")
 
     # The driver's exception is not chained: a traceback shows only Unavailable.
     assert exc_info.value.__cause__ is None
@@ -210,7 +210,7 @@ def test_a_failed_starttls_closes_the_connection(fake_smtplib):
     fake_smtplib.fail_on = {"starttls": smtplib.SMTPNotSupportedError("no")}
 
     with pytest.raises(Unavailable):
-        Mailer(make_config()).send("a@example.org", "S", "T")
+        Mailer(make_config()).send("a@apiario.it", "S", "T")
 
     assert only_connection().closed
 
@@ -220,7 +220,7 @@ def test_a_failure_tells_the_caller_nothing_about_the_setup(fake_smtplib):
     fake_smtplib.fail_on = {"login": smtplib.SMTPAuthenticationError(535, b"nope")}
 
     with pytest.raises(Unavailable) as exc_info:
-        Mailer(make_config()).send("a@example.org", "S", "T")
+        Mailer(make_config()).send("a@apiario.it", "S", "T")
 
     text = str(exc_info.value)
     for secret in ("smtp.example.org", "mailer", PASSWORD):
@@ -233,7 +233,7 @@ def test_a_failure_is_logged_without_password_or_body(fake_smtplib, caplog):
 
     with caplog.at_level(logging.INFO, logger="meshbee_core.mail"):
         with pytest.raises(Unavailable):
-            Mailer(make_config()).send("a@example.org", "Reset", RESET_LINK)
+            Mailer(make_config()).send("a@apiario.it", "Reset", RESET_LINK)
 
     assert "smtp.example.org:587" in caplog.text
     assert "SMTPAuthenticationError" in caplog.text
@@ -243,9 +243,9 @@ def test_a_failure_is_logged_without_password_or_body(fake_smtplib, caplog):
 
 def test_a_success_is_logged_without_the_body(caplog):
     with caplog.at_level(logging.INFO, logger="meshbee_core.mail"):
-        Mailer(make_config()).send("a@example.org", "Reset", RESET_LINK)
+        Mailer(make_config()).send("a@apiario.it", "Reset", RESET_LINK)
 
-    assert "a@example.org" in caplog.text
+    assert "a@apiario.it" in caplog.text
     assert RESET_LINK not in caplog.text
 
 
@@ -295,8 +295,64 @@ def test_both_tls_modes_use_the_verifying_context(monkeypatch):
         FakeSMTP, "starttls", lambda self, context=None: seen.append(context)
     )
 
-    Mailer(make_config(security="ssl", port=465)).send("a@example.org", "S", "T")
-    Mailer(make_config(security="starttls")).send("a@example.org", "S", "T")
+    Mailer(make_config(security="ssl", port=465)).send("a@apiario.it", "S", "T")
+    Mailer(make_config(security="starttls")).send("a@apiario.it", "S", "T")
 
     assert FakeSMTP.instances[0].context is marker
     assert seen == [marker]
+
+
+# ============================================
+# Only domains that can receive mail
+# ============================================
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "admin@beehive.local",
+        "nuccio@torre.paponi",
+        "primo.utente@example.com",
+        "a@sub.example.org",
+        "a@example.net",
+        "a@foo.test",
+        "a@host.localhost",
+        "a@router.lan",
+        "a@nas.home.arpa",
+        "a@hidden.onion",
+        "a@nodot",
+        "a@double..dot.it",
+    ],
+)
+def test_reserved_and_unknown_domains_cannot_receive_mail(address):
+    assert not is_deliverable_domain(address)
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "a@gmail.com",
+        "a@fablab.it",
+        "a@MeshBee.Org.",
+        "a@notexample.com",
+        "a@例え.中国",
+    ],
+)
+def test_real_domains_can_receive_mail(address):
+    assert is_deliverable_domain(address)
+
+
+def test_a_reserved_domain_is_not_sent_to(fake_smtplib, caplog):
+    with caplog.at_level(logging.WARNING, logger="meshbee_core.mail"):
+        with pytest.raises(Unavailable):
+            Mailer(make_config()).send("admin@beehive.local", "S", "T")
+
+    assert FakeSMTP.instances == []
+    assert "beehive.local cannot receive mail" in caplog.text
+
+
+def test_without_the_check_any_domain_is_sent_to(fake_smtplib):
+    """Mailpit in development catches the seed users' .local addresses."""
+    Mailer(make_config(check_recipients=False)).send("admin@beehive.local", "S", "T")
+
+    assert only_connection().sent[0]["To"] == "admin@beehive.local"

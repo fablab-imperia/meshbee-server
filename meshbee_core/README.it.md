@@ -31,7 +31,8 @@ scripts/ ───────┘
 | `migrations/` | Alembic: `env.py`, `upgrade()` e le revisioni. Vedi [`database/`](../database/README.it.md#cambiare-lo-schema). |
 | `security.py` | Hashing e verifica delle password, hashing dei token e `new_token()` per i link inviati per email. Senza framework. |
 | `errors.py` | `NotFound`, `Conflict`, `InvalidData`, `Unavailable` — il vocabolario che sollevano i service. |
-| `mail.py` | Email in uscita tramite qualsiasi server SMTP (`SmtpConfig`, `Mailer`). Solo libreria standard; ogni errore diventa `Unavailable`. L'API costruisce la configurazione dalle proprie impostazioni. |
+| `mail.py` | Email in uscita tramite qualsiasi server SMTP (`SmtpConfig`, `Mailer`). Solo libreria standard; ogni errore diventa `Unavailable`. L'API costruisce la configurazione dalle proprie impostazioni. Salta i destinatari su domini riservati o TLD sconosciuti (`is_deliverable_domain`). |
+| `data/` | `tlds-alpha-by-domain.txt`, la lista IANA dei domini di primo livello, letta da `mail.py`. Copia identica, datata nella prima riga; si aggiorna con `curl -o meshbee_core/data/tlds-alpha-by-domain.txt https://data.iana.org/TLD/tlds-alpha-by-domain.txt`. |
 | `emails.py` | Il testo di ogni email che il server invia, come oggetto e corpo. Semplici stringhe in italiano. |
 | `reporting/` | Segnalazione degli errori indipendente dal fornitore: `setup_reporting()`, `report_exception()`, un ponte verso il logging e i backend (`rollbar.py`), trovati tramite entry point. Infrastruttura, come `mail.py`. La chiamano gli entry point; service e repository mai. Vedi [Segnalazione degli errori](../README.it.md#segnalazione-degli-errori). |
 | `storage.py` | Dove stanno i file caricati: il protocollo `Storage`, `LocalStorage` (una directory) e gli hook che legano un file alla transazione che lo registra. Vedi [File salvati](#file-salvati). |
