@@ -40,6 +40,18 @@ The broker is the **entry point for sensor data**. Nodes publish to
 `beehive/<id_nodo>/data`; the `mqtt-handler` service subscribes to
 `beehive/+/data`, decodes the payload and stores it through `meshbee_core`.
 
+A broker is a relay. **Publishers** send a message to a *topic*, **subscribers** say
+which topics they want, and the broker hands each message to whoever subscribed to
+it. It does not read the content and keeps no readings. With a broker in the middle,
+the gateways and the server never connect to each other. Each side knows only the
+broker's address, so either can restart or move without the other noticing. MQTT is
+also light and copes with flaky links, which suits an ESP32 in the field better than
+HTTP. Each side logs in with its own [account](#accounts).
+
+**If the broker is down, no reading reaches the server.** Whether a gateway keeps
+what it couldn't send is up to its firmware. The API and the app keep working, but
+show no new readings.
+
 Two things to keep in mind:
 
 - **The API never touches MQTT.** It reads the same database, but it is not a
@@ -77,6 +89,55 @@ after dropping to its `mosquitto` user, so a root-owned `0600` file stops the
 broker with `Unable to open pwfile`. `just mqtt-passwd` sets the owner. For a
 file made some other way: `sudo chown 1883:1883 mosquitto/config/passwd`.
 (macOS bind mounts ignore ownership, so this never shows up in development.)
+
+## Accounts
+
+The broker has two kinds of client, and each has its own account in `config/passwd`:
+
+| Account | Used by | Does | Password lives in |
+|---|---|---|---|
+| `MQTT_USER` (default `beehive`) | `mqtt-handler`, and the broker healthcheck | Subscribes to `beehive/+/data` | `.env` as `MQTT_PASSWORD`, and its hash in `passwd` |
+| The gateway account | The ESP32 gateways in the field | Publishes to `beehive/<id_nodo>/data` | The gateway firmware, and its hash in `passwd` |
+
+`just mqtt-passwd` creates only the first one: in development, test readings are
+published with `MQTT_USER` too. A deployment with real gateways adds the gateway account
+by hand (`mosquitto_passwd` without `-c`). Both accounts are allowed the same things
+(there are no ACLs, see [Gotchas](#gotchas)); what differs is who uses each one, and
+what else has to change with its password.
+
+### Changing a password
+
+On a server with both accounts, change the one you need **in place**.
+`just mqtt-passwd --force` and `mosquitto_passwd -c` rewrite the file with `MQTT_USER`
+only, and lock the gateways out.
+
+```bash
+docker compose exec mosquitto mosquitto_passwd /mosquitto/config/passwd <user>   # prompts for it
+sudo chown 1883:1883 mosquitto/config/passwd   # mosquitto_passwd leaves it owned by root
+sudo cut -d: -f1 mosquitto/config/passwd       # every account is still there
+docker compose restart mosquitto
+```
+
+- **`MQTT_USER`**: put the same value in `.env` as `MQTT_PASSWORD`, then
+  `docker compose up -d mqtt-handler mosquitto` (`restart` does not reread `.env`). The
+  gateways are not affected.
+- **The gateway account**: every gateway must be flashed with the new password, and is
+  refused until it is, so no readings arrive. Have the firmware ready first.
+
+Skipping the `chown` stops the broker at start: `docker compose ps` shows
+`Restarting (13)` and the log says `Unable to open pwfile`.
+
+### Checking it works
+
+1. `docker compose ps mosquitto` shows `healthy`. The healthcheck logs in as
+   `MQTT_USER` with the password in `.env`, every 30 s.
+2. `docker compose logs --tail=50 mosquitto` has no `Unable to open pwfile`. A
+   `not authorised` line names a client still on the old password.
+3. `docker compose logs --tail=20 mqtt-handler` shows `Connesso al broker MQTT …` and
+   `Sottoscritto al topic: beehive/+/data`, not `Connessione fallita con codice: Not authorized`.
+4. The gateways still get through: `nodi.ultimo_messaggio` moves only when an MQTT
+   message arrives, so if `SELECT max(ultimo_messaggio) FROM nodi;` keeps advancing
+   after a publish interval, the whole chain (gateway → broker → handler → database) works.
 
 ## Development
 
@@ -132,8 +193,8 @@ docker-compose logs --tail=20 mosquitto
 - **The handler subscribes to `beehive/+/data`** — one level of wildcard. A node
   publishing to `beehive/NODE001/sensors/data` will connect happily and be
   silently ignored. See `MQTT_TOPIC` in `mqtt_handler/config.py`.
-- **Credentials are shared.** Every node uses the same `MQTT_USER`, so a
-  compromised node cannot be revoked individually.
+- **Gateway credentials are shared.** Every gateway uses the same
+  [gateway account](#accounts), so a compromised gateway cannot be revoked individually.
 - **The image tag is `2.1-alpine`.** 2.1 has no plain tag, so Dependabot only
   follows the `-alpine` line. The tag lives only in `docker-compose.yml`:
   `just mqtt-passwd` and CI run the compose service.
