@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>$title</title>
+    <!-- Served at /. The API fills in the string.Template placeholders
+         (api/main.py, root) with values it has already HTML-escaped. -->
+    <link rel="stylesheet" href="/admin/vendor/pico-2.0.6.min.css" />
+    <link rel="stylesheet" href="/admin/admin.css" />
+  </head>
+  <body>
+    <main class="container login">
+      <article>
+        <header><strong>$title</strong></header>
+        <p>$description</p>
+        <p>Versione <span class="mono">$version</span></p>
+        <p>Database: <strong class="$health_class">$health</strong></p>
+      </article>
+    </main>
+  </body>
+</html>
