@@ -19,11 +19,11 @@ dependencies = [
     # Pinned exactly: SQLModel is still 0.0.x and caps the SQLAlchemy minor
     # (0.0.48 is the first to accept 2.1). Bump the two together.
     "sqlmodel==0.0.50",
-    "SQLAlchemy==2.1.9",
+    "SQLAlchemy==2.1.10",
     "alembic==1.20.1",
     "pydantic==2.14.4",
-    "pydantic-settings==2.16.3",
-    "bcrypt==5.0.0",
+    "pydantic-settings==2.16.4",
+    "bcrypt==5.1.0",
     # Hive photos (#3): decoded, scaled and re-encoded in meshbee_core/images.py.
     "pillow==13.0.0",
 ]

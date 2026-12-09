@@ -5,7 +5,7 @@ pytest==9.2.0
 # Coverage for CI (coverage.xml feeds SonarQube Cloud); locally: pytest --cov.
 pytest-cov==7.1.0
 # Required by fastapi.testclient: starlette 1.x prefers httpx2 and deprecates httpx.
-httpx2==2.16.2
+httpx2==2.18.0
 # The suite runs in this one container and covers *both* entry points, so it
 # imports mqtt_handler — which imports paho. Keep the pin in step with
 # mqtt_handler/requirements.txt. Nothing in api/ imports it at runtime.
