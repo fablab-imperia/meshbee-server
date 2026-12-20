@@ -1,7 +1,6 @@
-// Pagers for two kinds of table. The main table pages on the server: each page
-// is one request with `limit` and `offset`, and the API's X-Total-Count says how
-// many rows there are. The small tables (silent nodes, an apiary's shares) page
-// a list already loaded. Mixed into admin().
+// Pagers for the tables, each over a list already loaded: the main table's rows
+// as its column filters leave them (table.js), the silent nodes, an apiary's
+// shares. A page change makes no request. Mixed into admin().
 //
 // index.html draws every pager the same way: a <nav x-data="pager(...)"> that
 // fills itself from the one <template id="pager">.
@@ -12,9 +11,9 @@ function paginationMixin() {
   return {
     pageSizes: PAGE_SIZES,
     // One pager per table, by name: index.html's tables use "main", "silent"
-    // and "shares". A `server` pager reloads its rows (loadRows) on a change.
+    // and "shares". The main one is also kept in the URL (url.js).
     pagers: {
-      main: { page: 1, size: PAGE_SIZES[0], server: true },
+      main: { page: 1, size: PAGE_SIZES[0] },
       silent: { page: 1, size: PAGE_SIZES[0] },
       shares: { page: 1, size: PAGE_SIZES[0] },
     },
@@ -36,12 +35,6 @@ function paginationMixin() {
       return list.slice(start, start + size);
     },
 
-    // The `limit` and `offset` a server pager asks the API for.
-    window(name) {
-      const p = this.pagers[name];
-      return { limit: p.size, offset: (p.page - 1) * p.size };
-    },
-
     async goTo(name, count, page) {
       this.pagers[name].page = Math.min(Math.max(1, page), this.pageCount(name, count));
       await this.reloadPage(name);
@@ -52,11 +45,9 @@ function paginationMixin() {
       await this.reloadPage(name);
     },
 
-    // A server pager's new page: one more step in the URL (url.js), then its rows.
+    // The main pager's new page: one more step in the URL (url.js).
     async reloadPage(name) {
-      if (!this.pagers[name].server) return;
-      this.writeUrl();
-      await this.loadRows();
+      if (name === "main") this.writeUrl();
     },
 
     resetPage(name) {
@@ -64,7 +55,7 @@ function paginationMixin() {
     },
 
     // A page and size as the URL gives them: strings, maybe missing or bogus.
-    // A page past the end is left for loadRows to step back from.
+    // A page past the end shows the last one (currentPage).
     setPager(name, page, size) {
       const p = this.pagers[name];
       p.page = Math.max(1, Number.parseInt(page, 10) || 1);

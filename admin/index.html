@@ -13,6 +13,7 @@
     <script src="photos.js"></script>
     <script src="pagination.js"></script>
     <script src="url.js"></script>
+    <script src="table.js"></script>
     <script src="admin.js"></script>
     <script defer src="vendor/alpine-3.14.9.min.js"></script>
   </head>
@@ -81,9 +82,10 @@
               </label>
             </template>
             <button class="secondary outline" @click="refresh()" :aria-busy="loading">Aggiorna</button>
+            <button class="secondary outline" x-show="!resource.view && !chartShown && columnFiltered" @click="clearColumnFilters()">Mostra tutto</button>
             <button x-show="resource.create" @click="openCreate()">Nuovo</button>
             <button class="secondary" x-show="resource.chart && filters.id_arnia" @click="toggleChart()" x-text="showChart ? 'Tabella' : 'Grafico'"></button>
-            <button class="secondary outline" x-show="resource.bulkDelete && !chartShown && allSelected && selected.length < total" @click="selectAllMatching()" x-text="`Seleziona tutte (${total})`"></button>
+            <button class="secondary outline" x-show="resource.bulkDelete && !chartShown && allSelected && selected.length < visible.length" @click="selectAllMatching()" x-text="`Seleziona tutte (${visible.length})`"></button>
             <button class="contrast" x-show="resource.bulkDelete && selected.length && !chartShown" @click="deleteSelected()" x-text="`Elimina selezionate (${selected.length})`"></button>
           </div>
 
@@ -168,13 +170,34 @@
                     <input type="checkbox" aria-label="Seleziona tutte" :checked="allSelected" @change="toggleAll($event.target.checked)" />
                   </th>
                   <template x-for="c in resource.columns" :key="c.name">
-                    <th x-text="c.label"></th>
+                    <th :aria-sort="sortAria(c)">
+                      <button type="button" class="sort" @click="sortBy(c)" :title="`Ordina per ${c.label}`" x-text="c.label + sortMark(c)"></button>
+                    </th>
+                  </template>
+                  <th x-show="resource.actions.length"></th>
+                </tr>
+                <!-- One filter per column (table.js). -->
+                <tr class="column-filters">
+                  <th class="select" x-show="resource.bulkDelete"></th>
+                  <template x-for="c in resource.columns" :key="c.name">
+                    <th>
+                      <template x-if="isFlag(c)">
+                        <select x-model="columnFilters[c.name]" @change="tableChanged(false)" :aria-label="`Filtra ${c.label}`">
+                          <option value="" :selected="columnFilters[c.name] === ''">Tutti</option>
+                          <option value="1" :selected="columnFilters[c.name] === '1'">✓</option>
+                          <option value="0" :selected="columnFilters[c.name] === '0'">✗</option>
+                        </select>
+                      </template>
+                      <template x-if="!isFlag(c)">
+                        <input type="search" x-model="columnFilters[c.name]" @input.debounce.300ms="tableChanged(true)" placeholder="Filtra" :title="filterHint(c)" :aria-label="`Filtra ${c.label}`" />
+                      </template>
+                    </th>
                   </template>
                   <th x-show="resource.actions.length"></th>
                 </tr>
               </thead>
               <tbody>
-                <template x-for="row in rows" :key="row[resource.key]">
+                <template x-for="row in pageRows" :key="row[resource.key]">
                   <tr>
                     <td class="select" x-show="resource.bulkDelete">
                       <input type="checkbox" aria-label="Seleziona" :checked="isSelected(row)" @change="toggle(row)" />
@@ -191,8 +214,15 @@
                 </template>
               </tbody>
             </table>
-            <p x-show="!loading && rows.length === 0"><em>Nessun elemento.</em></p>
-            <nav class="pager" x-data="pager('main', () => total)" x-show="needed" aria-label="Pagine"></nav>
+            <p x-show="!loading && visible.length === 0">
+              <em x-text="allRows.length ? 'Nessun elemento corrisponde ai filtri delle colonne.' : 'Nessun elemento.'"></em>
+            </p>
+            <p x-show="!loading && allRows.length">
+              <small x-text="visible.length === allRows.length ? `${allRows.length} elementi` : `${visible.length} di ${allRows.length} elementi`"></small>
+              <small class="error" x-show="total > allRows.length"
+                x-text="` · caricati i primi ${allRows.length} di ${total}: filtri e ordinamento delle colonne valgono su questi. Restringi con i filtri in alto.`"></small>
+            </p>
+            <nav class="pager" x-data="pager('main', () => visible.length)" x-show="needed" aria-label="Pagine"></nav>
           </div>
         </main>
 

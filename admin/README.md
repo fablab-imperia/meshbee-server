@@ -7,6 +7,7 @@ A small **static page for administrators**, served by the API at `/admin/`
 
 - an overview: counts, and the active nodes silent for 24 hours;
 - users, apiaries, hives and nodes: list, create, edit and deactivate;
+- every table filtered and sorted on any column, deactivated rows hidden to start;
 - assigning a node's owner and moving a hive to another apiary of its owner;
 - resetting a password;
 - readings, as a table or as charts, and activities;
@@ -37,7 +38,7 @@ It is **a client of the API, not a second one**:
 | `index.html` | The markup, with [Alpine.js](https://alpinejs.dev) bindings. |
 | `resources.js` | `RESOURCES`: for each tab, its route, columns, form fields and row actions. A new admin operation is usually one entry here. |
 | `admin.js` | The core of the one Alpine component: login, requests, the table and the generic form that `RESOURCES` drives. `admin()` merges the feature files below into it. |
-| `overview.js`, `charts.js`, `shares.js`, `photos.js`, `pagination.js`, `url.js` | One feature each, with its own state: the Panoramica tab, the readings charts, an apiary's sharing panel, a hive's photo panel, the pager under each table, and the view kept in the URL. A new feature with state of its own gets a file like these, not more branches in `admin.js`. |
+| `overview.js`, `charts.js`, `shares.js`, `photos.js`, `pagination.js`, `url.js`, `table.js` | One feature each, with its own state: the Panoramica tab, the readings charts, an apiary's sharing panel, a hive's photo panel, the pager under each table, the view kept in the URL, and the main table's column filters and sort. A new feature with state of its own gets a file like these, not more branches in `admin.js`. |
 | `admin.css` | The little that [Pico CSS](https://picocss.com) does not cover. |
 | `vendor/` | Alpine.js and Pico CSS, **vendored** with the version in the file name. See [Gotchas](#gotchas) for upgrading. |
 
@@ -80,16 +81,25 @@ HTML-escaped) and serves it `no-store`, so it has no script. It is not in `opena
   3. Press **Seleziona tutte**.
   4. Delete the selection.
 
-  The header checkbox covers only the page shown. Seleziona tutte fetches every reading
-  the filters match in one request, up to 10000, which is the most a bulk delete takes.
-- **The main table pages on the server**, 25 rows to start.
-  - Each page is one request with `limit` and `offset`, and
-    [`X-Total-Count`](../api/README.md#paging) sizes the pager.
-  - A page change reloads only the rows.
-  - Changing a filter goes back to page 1. Aggiorna and a save keep the page.
-  - The lookups behind the selects and the readable cells (users, apiaries, hives,
-    nodes) still load whole, so the silent nodes and an apiary's shares are paged in
-    the browser.
+  The header checkbox covers only the page shown. Seleziona tutte takes every row the
+  filters and column filters leave, up to 10000, which is the most a bulk delete takes.
+- **The main table filters, sorts and pages in the browser** (`table.js`).
+  - A tab loads its whole list in one request: the route's largest page, 1000 rows,
+    or 10000 readings. The filters above the table (hive, dates, type) still go to the
+    API, which is how to reach readings past the newest 10000.
+  - When [`X-Total-Count`](../api/README.md#paging) says the route holds more than
+    that, a note under the table says so: the column filters and the sort then cover
+    only the rows loaded.
+  - A header click sorts up, then down, then back to the API's order. Numbers sort as
+    numbers, the user, apiary and hive columns by the name shown, empty cells last.
+  - Under the headers, one filter per column. A ✓/✗ column has a select. Any other
+    takes a piece of the cell as shown, or a comparison: `>30`, `<=2.5`, `=7`, and on
+    dates `>2026-12-01` or `<1/12/2026 10:00`.
+  - A column's `filter` in `resources.js` is its default. The Attivo/Attiva columns
+    start on ✓, so deactivated users, hives and nodes are hidden until the filter is
+    changed or **Mostra tutto** clears every column filter.
+  - The pager pages what the filters leave, 25 rows to start. A filter or sort change
+    goes back to page 1; Aggiorna and a save keep the page.
 - **An apiary's Condivisioni** use the owner's
   `/api/user/apiari/{id_apiario}/condivisioni` routes, which admins pass too. There are
   no admin copies of them. A hive's **Sposta** works the same way, through
@@ -101,15 +111,18 @@ HTML-escaped) and serves it `no-store`, so it has no script. It is not in `opena
   - The upload goes as `FormData`, so the browser sets the multipart header itself.
     The page sends the file as it is: the API scales it, strips its metadata and
     enforces the 5 MB limit, and the panel shows its message on a 400 or 413.
-- **The charts** load their own readings, since the table holds only one page.
+- **The charts** load their own readings, in the picked period rather than the
+  table's newest.
   - They draw the picked hive's readings in the picked period (the last year without
     dates), up to the newest 10000.
   - They are inline SVG, with no chart library.
   - A missing value breaks the line, so a measurement the ingest nulled shows as a gap.
 - **The Panoramica tab** is computed from the lists every tab already loads. It makes no
   request of its own.
-- **The URL hash names the view**: the tab, its filters, the main table's page and size,
-  and the charts toggle. For example: `#/letture?id_arnia=3&page=2&grafico=1`.
+- **The URL hash names the view**: the tab, its filters, the main table's column
+  filters (`c.<column>`), sort (`ordina`, `-` for down), page and size, and the charts
+  toggle. For example: `#/letture?id_arnia=3&c.peso=%3E40&ordina=-peso&page=2&grafico=1`.
+  Only what differs from the defaults is written; a cleared default is written empty.
   - Each step is a history entry, so Back undoes it.
   - A reload or a copied link opens the same view after the login.
   - This is about thirty lines in `url.js`, with no router library. The tabs share one

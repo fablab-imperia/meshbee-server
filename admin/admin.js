@@ -6,7 +6,7 @@
 //
 // This file is the core: login, requests, the table and the generic form, all
 // driven by RESOURCES (resources.js). Each feature with state of its own lives
-// in a mixin file (overview.js, charts.js, shares.js, photos.js, pagination.js, url.js)
+// in a mixin file (overview.js, charts.js, shares.js, photos.js, pagination.js, url.js, table.js)
 // that admin() merges in.
 
 const TOKEN_KEY = "meshbee-admin-token";
@@ -15,7 +15,7 @@ const TOKEN_KEY = "meshbee-admin-token";
 // Property descriptors, not a spread: a spread would freeze the getters.
 function admin() {
   const component = {};
-  for (const part of [adminCore(), overviewMixin(), chartsMixin(), sharesMixin(), photosMixin(), paginationMixin(), urlMixin()]) {
+  for (const part of [adminCore(), overviewMixin(), chartsMixin(), sharesMixin(), photosMixin(), paginationMixin(), urlMixin(), tableMixin()]) {
     Object.defineProperties(component, Object.getOwnPropertyDescriptors(part));
   }
   return component;
@@ -28,8 +28,8 @@ function adminCore() {
     me: null,
     login: { email: "", password: "" },
     tab: "panoramica",
-    // The main table's page, and how many rows match its filters in all.
-    rows: [],
+    // How many rows the tab's list route matches in all (X-Total-Count): more
+    // than allRows (table.js) holds when the route's largest page cut it short.
     total: 0,
     filters: {},
     loading: false,
@@ -92,7 +92,8 @@ function adminCore() {
     signOut(message = "") {
       this.token = null;
       this.me = null;
-      this.rows = [];
+      this.allRows = [];
+      this.visible = [];
       this.dialog = null;
       this.error = message;
       try {
@@ -208,7 +209,8 @@ function adminCore() {
     async select(tab, query = new URLSearchParams(), fromUrl = false) {
       // The old tab's rows would render under the new tab's key: all undefined,
       // so duplicate keys, and the x-for breaks.
-      this.rows = [];
+      this.allRows = [];
+      this.visible = [];
       this.total = 0;
       this.tab = tab;
       this.filters = {};
@@ -216,13 +218,15 @@ function adminCore() {
         this.filters[f.name] = query.has(f.name) ? query.get(f.name) : (f.value ?? "");
       }
       this.notice = "";
+      this.initTable(query); // table.js
       this.showChart = query.get("grafico") === "1"; // charts.js
       this.setPager("main", query.get("page"), query.get("size")); // pagination.js
       this.writeUrl(fromUrl);
       await this.refresh();
     },
 
-    // A filter changed: a different list, so back to its first page. A plain
+    // A filter above the table changed: a different list from the API, so back
+    // to its first page. A plain
     // refresh (Aggiorna, or after a save) keeps the page.
     async applyFilters() {
       this.resetPage("main");
@@ -230,7 +234,7 @@ function adminCore() {
       await this.refresh();
     },
 
-    // The lookups, then the main table's page. Aggiorna, and after a save.
+    // The lookups, then the main table's rows. Aggiorna, and after a save.
     async refresh() {
       this.loading = true;
       this.error = "";
@@ -243,23 +247,16 @@ function adminCore() {
       }
     },
 
-    // The current page of the tab's list route, as pagers.main sets it. A page
-    // change calls this alone: the lookups stay as they are.
+    // The tab's whole list, as its filters above the table pick it, up to the
+    // route's largest page. table.js filters, sorts and pages it in the browser.
     async loadRows() {
       if (this.resource.view) return;
       this.loading = true;
       try {
-        const { limit, offset } = this.window("main"); // pagination.js
-        const page = await this.list(this.listPath(limit, offset));
-        this.rows = page ? page.rows : [];
+        const page = await this.list(this.listPath(this.resource.listMax || LIST_MAX, 0));
+        this.allRows = page ? page.rows : [];
         this.total = page ? page.total : 0;
-        // A delete can empty the last page: step back to the new last one.
-        if (page && this.rows.length === 0 && this.total > 0 && offset > 0) {
-          this.pagers.main.page = this.pageCount("main", this.total);
-          this.writeUrl(true);
-          await this.loadRows();
-          return;
-        }
+        this.applyTable(); // table.js
         if (this.chartShown) await this.loadChart(); // charts.js
       } finally {
         this.loading = false;
@@ -297,7 +294,7 @@ function adminCore() {
     },
 
     // Bulk selection, by key, so it survives a page change. The header
-    // checkbox covers the page shown; selectAllMatching() every matching row.
+    // checkbox covers the page shown; selectAllMatching() every row shown.
     isSelected(row) {
       return this.selected.includes(row[this.resource.key]);
     },
@@ -308,24 +305,23 @@ function adminCore() {
     },
 
     get allSelected() {
-      return this.rows.length > 0 && this.rows.every((row) => this.isSelected(row));
+      return this.pageRows.length > 0 && this.pageRows.every((row) => this.isSelected(row));
     },
 
     toggleAll(on) {
-      const keys = this.rows.map((row) => row[this.resource.key]);
+      const keys = this.pageRows.map((row) => row[this.resource.key]);
       this.selected = on
         ? [...new Set([...this.selected, ...keys])]
         : this.selected.filter((k) => !keys.includes(k));
     },
 
-    // Every row the filters match, not just the page shown: one request at the
-    // route's largest page, which is also the most a bulk delete takes.
-    async selectAllMatching() {
-      const page = await this.list(this.listPath(this.resource.bulkDelete.max, 0));
-      if (!page) return;
-      this.selected = page.rows.map((row) => row[this.resource.key]);
-      if (page.total > page.rows.length) {
-        this.notice = `Selezionate le prime ${page.rows.length} di ${page.total}: elimina e ripeti per le altre.`;
+    // Every row the filters and column filters leave, not just the page shown,
+    // up to the most a bulk delete takes.
+    selectAllMatching() {
+      const max = this.resource.bulkDelete.max;
+      this.selected = this.visible.slice(0, max).map((row) => row[this.resource.key]);
+      if (this.visible.length > max) {
+        this.notice = `Selezionate le prime ${max} di ${this.visible.length}: elimina e ripeti per le altre.`;
       }
     },
 
@@ -470,6 +466,10 @@ function adminCore() {
     },
   };
 }
+
+// The largest page of the admin list routes, so a tab's whole list in one
+// request; a resource's `listMax` overrides it (resources.js).
+const LIST_MAX = 1000;
 
 // The column formats that need only the value; cell() handles those that
 // read the lookups or another column of the row.
