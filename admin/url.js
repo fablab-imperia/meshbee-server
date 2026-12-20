@@ -1,8 +1,8 @@
 // Where the admin is, kept in the URL hash: the tab, its filters, the main
-// table's page and the charts toggle. Back and Forward step through it, a
+// table's column filters, sort and page, and the charts toggle. Back and Forward step through it, a
 // reload stays put and a copied link opens the same view. Mixed into admin().
 //
-//   #/letture?id_arnia=3&data_inizio=2026-10-01T00:00&page=2&size=50&grafico=1
+//   #/letture?id_arnia=3&data_inizio=2026-10-01T00:00&c.peso=>40&ordina=-peso&page=2&grafico=1
 //
 // Only what differs from the tab's defaults is written, so a plain tab is #/nodi.
 
@@ -24,6 +24,12 @@ function urlMixin() {
         // A cleared default is written empty, or a reload would bring it back.
         if (value !== (f.value ?? "")) query.set(f.name, value);
       }
+      // Column filters (table.js), the same way: a cleared default is written empty.
+      for (const c of this.resource.columns || []) {
+        const value = this.columnFilters[c.name] ?? "";
+        if (value !== (c.filter ?? "")) query.set(`c.${c.name}`, value);
+      }
+      if (this.sort.col) query.set("ordina", this.sort.dir === 1 ? this.sort.col : `-${this.sort.col}`);
       // The overview has no main table to page.
       const main = this.pagers.main; // pagination.js
       if (!this.resource.view && main.page > 1) query.set("page", main.page);

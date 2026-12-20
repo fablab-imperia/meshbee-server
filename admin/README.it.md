@@ -7,6 +7,7 @@ Una piccola **pagina statica per gli amministratori**, servita dall'API su `/adm
 
 - una panoramica: conteggi e i nodi attivi silenziosi da 24 ore;
 - utenti, apiari, arnie e nodi: elencare, creare, modificare e disattivare;
+- ogni tabella filtrabile e ordinabile su qualsiasi colonna, con i record disattivati nascosti all'inizio;
 - assegnare il proprietario di un nodo e spostare un'arnia in un altro apiario del suo
   proprietario;
 - reimpostare una password;
@@ -38,7 +39,7 @@ Swagger UI su `/docs` resta il ripiego completo.
 | `index.html` | Il markup, con i binding di [Alpine.js](https://alpinejs.dev). |
 | `resources.js` | `RESOURCES`: per ogni scheda, la rotta, le colonne, i campi dei form e le azioni sulle righe. Una nuova operazione admin di solito è una voce qui. |
 | `admin.js` | Il nucleo dell'unico componente Alpine: login, richieste, la tabella e il form generico guidati da `RESOURCES`. `admin()` vi unisce i file di funzionalità qui sotto. |
-| `overview.js`, `charts.js`, `shares.js`, `photos.js`, `pagination.js`, `url.js` | Una funzionalità ciascuno, con il proprio stato: la scheda Panoramica, i grafici delle letture, il pannello di condivisione di un apiario, il pannello della foto di un'arnia, la paginazione sotto ogni tabella e la vista tenuta nell'URL. Una nuova funzionalità con stato proprio ha un file come questi, non altri rami in `admin.js`. |
+| `overview.js`, `charts.js`, `shares.js`, `photos.js`, `pagination.js`, `url.js`, `table.js` | Una funzionalità ciascuno, con il proprio stato: la scheda Panoramica, i grafici delle letture, il pannello di condivisione di un apiario, il pannello della foto di un'arnia, la paginazione sotto ogni tabella, la vista tenuta nell'URL, e i filtri e l'ordinamento per colonna della tabella principale. Una nuova funzionalità con stato proprio ha un file come questi, non altri rami in `admin.js`. |
 | `admin.css` | Il poco che [Pico CSS](https://picocss.com) non copre. |
 | `vendor/` | Alpine.js e Pico CSS, **inclusi nel repo** con la versione nel nome del file. Per aggiornarli vedi [Trappole](#trappole). |
 
@@ -82,18 +83,28 @@ e la serve `no-store`, quindi non ha script. Non è in `openapi.json`.
   3. Premere **Seleziona tutte**.
   4. Eliminare la selezione.
 
-  La casella dell'intestazione copre solo la pagina mostrata. Seleziona tutte recupera
-  in una richiesta ogni lettura che i filtri trovano, fino a 10000, il massimo che
+  La casella dell'intestazione copre solo la pagina mostrata. Seleziona tutte prende
+  ogni riga che i filtri e i filtri di colonna lasciano, fino a 10000, il massimo che
   un'eliminazione multipla accetta.
-- **La tabella principale è paginata sul server**, 25 righe per cominciare.
-  - Ogni pagina è una richiesta con `limit` e `offset`, e
-    [`X-Total-Count`](../api/README.it.md#paginazione) dimensiona la paginazione.
-  - Cambiare pagina ricarica solo le righe.
-  - Cambiare un filtro riporta a pagina 1. Aggiorna e un salvataggio mantengono la
-    pagina.
-  - Gli elenchi dietro le select e le celle leggibili (utenti, apiari, arnie, nodi) si
-    caricano ancora interi, così i nodi silenziosi e le condivisioni di un apiario sono
-    paginati nel browser.
+- **La tabella principale filtra, ordina e pagina nel browser** (`table.js`).
+  - Una scheda carica il suo elenco intero in una richiesta: la pagina più grande della
+    rotta, 1000 righe, o 10000 letture. I filtri sopra la tabella (arnia, date, tipo)
+    vanno ancora all'API, ed è così che si arriva alle letture oltre le 10000 più recenti.
+  - Quando [`X-Total-Count`](../api/README.it.md#paginazione) dice che la rotta ne ha di
+    più, una nota sotto la tabella lo segnala: filtri di colonna e ordinamento valgono
+    allora solo sulle righe caricate.
+  - Un clic sull'intestazione ordina in modo crescente, poi decrescente, poi torna
+    all'ordine dell'API. I numeri si ordinano come numeri, le colonne utente, apiario e
+    arnia per il nome mostrato, le celle vuote in fondo.
+  - Sotto le intestazioni c'è un filtro per colonna. Una colonna ✓/✗ ha una select.
+    Le altre accettano un pezzo della cella come appare, o un confronto: `>30`, `<=2.5`,
+    `=7`, e sulle date `>2026-12-01` o `<1/12/2026 10:00`.
+  - Il `filter` di una colonna in `resources.js` è il suo valore iniziale. Le colonne
+    Attivo/Attiva partono su ✓, così utenti, arnie e nodi disattivati restano nascosti
+    finché non si cambia il filtro o **Mostra tutto** azzera tutti i filtri di colonna.
+  - La paginazione scorre ciò che i filtri lasciano, 25 righe per cominciare. Cambiare
+    un filtro o l'ordinamento riporta a pagina 1; Aggiorna e un salvataggio mantengono
+    la pagina.
 - **Le Condivisioni di un apiario** usano le rotte del proprietario
   `/api/user/apiari/{id_apiario}/condivisioni`, che gli admin superano anch'esse. Non
   esistono copie admin. Lo stesso vale per **Sposta** di un'arnia, tramite
@@ -107,8 +118,8 @@ e la serve `no-store`, quindi non ha script. Non è in `openapi.json`.
   - Il caricamento parte come `FormData`, così l'header multipart lo imposta il browser.
     La pagina manda il file così com'è: l'API lo riduce, ne toglie i metadati e applica
     il limite di 5 MB, e il pannello mostra il suo messaggio su un 400 o un 413.
-- **I grafici** caricano le proprie letture, perché la tabella ne contiene solo una
-  pagina.
+- **I grafici** caricano le proprie letture, nel periodo scelto anziché le più recenti
+  della tabella.
   - Disegnano le letture dell'arnia scelta nel periodo scelto (l'ultimo anno senza
     date), fino alle 10000 più recenti.
   - Sono SVG inline, senza librerie di grafici.
@@ -116,9 +127,11 @@ e la serve `no-store`, quindi non ha script. Non è in `openapi.json`.
     appare come un buco.
 - **La scheda Panoramica** si calcola dagli elenchi che ogni scheda carica già. Non fa
   richieste proprie.
-- **L'hash dell'URL indica la vista**: la scheda, i suoi filtri, pagina e dimensione della
-  tabella principale e il passaggio ai grafici. Per esempio:
-  `#/letture?id_arnia=3&page=2&grafico=1`.
+- **L'hash dell'URL indica la vista**: la scheda, i suoi filtri, i filtri di colonna
+  (`c.<colonna>`), l'ordinamento (`ordina`, con `-` per decrescente), pagina e
+  dimensione della tabella principale e il passaggio ai grafici. Per esempio:
+  `#/letture?id_arnia=3&c.peso=%3E40&ordina=-peso&page=2&grafico=1`. Si scrive solo ciò
+  che differisce dai valori iniziali; un valore iniziale tolto si scrive vuoto.
   - Ogni passo è una voce della cronologia, così Indietro lo annulla.
   - Un ricaricamento o un link copiato aprono la stessa vista dopo il login.
   - Sono una trentina di righe in `url.js`, senza librerie di routing. Le schede

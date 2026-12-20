@@ -11,6 +11,9 @@ const id = (value) => encodeURIComponent(value);
 // that opens its panel instead of a form; a `partial` action sends only the
 // fields the admin changed.
 // A tab with `view` has its own markup in index.html instead of the table.
+// A column's `filter` is its column filter's default (table.js): "1" on the
+// active flags, so deactivated rows start hidden. `listMax` is the route's
+// largest page, when not admin.js's LIST_MAX.
 const RESOURCES = {
   // Counts and silent nodes, all from the lookup lists: no request of its own.
   panoramica: {
@@ -29,7 +32,7 @@ const RESOURCES = {
       { name: "nome", label: "Nome" },
       { name: "cognome", label: "Cognome" },
       { name: "ruolo", label: "Ruolo" },
-      { name: "attivo", label: "Attivo", fmt: "bool" },
+      { name: "attivo", label: "Attivo", fmt: "bool", filter: "1" },
       { name: "ultimo_accesso", label: "Ultimo accesso", fmt: "date" },
     ],
     create: [
@@ -139,7 +142,7 @@ const RESOURCES = {
       { name: "id_nodo", label: "Nodo" },
       { name: "id_sensore_fisico", label: "Sensore" },
       { name: "id_apiario", label: "Apiario", fmt: "apiario" },
-      { name: "attiva", label: "Attiva", fmt: "bool" },
+      { name: "attiva", label: "Attiva", fmt: "bool", filter: "1" },
       { name: "id_foto", label: "Foto", fmt: "present" },
       { name: "ultima_temperatura", label: "°C" },
       { name: "ultima_umidita", label: "%" },
@@ -210,7 +213,7 @@ const RESOURCES = {
       { name: "nome_nodo", label: "Nome" },
       { name: "posizione", label: "Posizione" },
       { name: "id_proprietario", label: "Proprietario", fmt: "utente" },
-      { name: "attivo", label: "Attivo", fmt: "bool" },
+      { name: "attivo", label: "Attivo", fmt: "bool", filter: "1" },
       { name: "ultimo_messaggio", label: "Ultimo messaggio", fmt: "date" },
     ],
     create: [
@@ -268,6 +271,7 @@ const RESOURCES = {
     createPath: "/api/admin/letture",
     // `max`: the most ids the route takes, and the largest page of the list routes.
     bulkDelete: { path: "/api/admin/letture/elimina", body: "id_letture", max: 10000 },
+    listMax: 10000,
     // With a hive picked, the listed rows can also be drawn as charts.
     chart: true,
     key: "id_lettura",
